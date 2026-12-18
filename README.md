@@ -19,25 +19,25 @@ A aplicação aplica regras de negócio para determinar quais modalidades podem 
 
 ## Regras de elegibilidade
 
-### Empréstimo pessoal
+As regras são aplicadas sem sobreposição entre as faixas:
 
-- Renda igual ou inferior a **R$ 3.000**; ou
-- Renda entre **R$ 3.000 e R$ 5.000**, desde que o cliente tenha menos de 30 anos e resida em São Paulo (SP).
+| Condição | Modalidades |
+|---|---|
+| Renda maior que R$ 0 e menor ou igual a R$ 3.000 | Pessoal (4%) e com garantia (3%) |
+| Renda maior que R$ 3.000 e menor que R$ 5.000, idade inferior a 30 anos e residência em SP | Pessoal (4%) e com garantia (3%) |
+| Renda igual ou superior a R$ 5.000 | Consignado (2%) |
+| Demais situações | Nenhuma modalidade |
 
-**Taxa de juros:** 4%.
+A renda de R$ 3.000 pertence exclusivamente à primeira faixa. A renda de R$ 5.000 pertence exclusivamente à modalidade consignada.
 
-### Empréstimo consignado
+## Validação dos dados
 
-- Renda igual ou superior a **R$ 5.000**.
+- Idade obrigatória e igual ou superior a 18 anos.
+- Renda obrigatória e estritamente maior que zero.
+- Nome e localização obrigatórios.
+- CPF obrigatório e validado somente pelo formato: 11 dígitos (00000000000) ou formato pontuado (000.000.000-00). Não há verificação dos dígitos verificadores.
 
-**Taxa de juros:** 2%.
-
-### Empréstimo com garantia
-
-- Renda igual ou inferior a **R$ 3.000**; ou
-- Renda entre **R$ 3.000 e R$ 5.000**, desde que o cliente tenha menos de 30 anos e resida em São Paulo (SP).
-
-**Taxa de juros:** 3%.
+Requisições com dados inválidos retornam HTTP 400 e mensagens por campo, sem reproduzir os valores recebidos.
 
 ## Tecnologias
 
@@ -64,122 +64,111 @@ A aplicação aplica regras de negócio para determinar quais modalidades podem 
 
 Clone o repositório:
 
-```bash
-git clone https://github.com/bispobr/spring-app-emprestimo.git
-cd spring-app-emprestimo
-```
+    git clone https://github.com/bispobr/spring-app-emprestimo.git
+    cd spring-app-emprestimo
 
 Execute a aplicação com Maven:
 
-```bash
-mvn spring-boot:run
-```
+    ./mvnw spring-boot:run
+
+No Windows, utilize mvnw.cmd spring-boot:run.
 
 A API estará disponível em:
 
-```text
-http://localhost:8080
-```
+    http://localhost:8080
 
 ## Swagger / OpenAPI
 
 Com a aplicação em execução, a documentação interativa pode ser acessada em:
 
-```text
-http://localhost:8080/swagger-ui/index.html
-```
+    http://localhost:8080/swagger-ui/index.html
 
 ## Actuator
 
-Endpoint de saúde da aplicação:
+Somente o endpoint de saúde é exposto. O servidor de gerenciamento utiliza a porta 8081 e fica vinculado ao endereço de loopback (127.0.0.1), sem exposição pela interface de rede do container.
 
-```text
-http://localhost:8080/actuator/health
-```
+Para consultar a saúde em uma execução local, utilize:
+
+    curl http://127.0.0.1:8081/actuator/health
+
+Os detalhes e componentes internos de saúde não são retornados.
 
 ## API Endpoint
 
 ### Analisar modalidades de empréstimo
 
-```http
-POST /customer-loans
-Content-Type: application/json
-```
+    POST /customer-loans
+    Content-Type: application/json
 
 Exemplo de requisição:
 
-```json
-{
-  "age": 28,
-  "income": 4000.00,
-  "location": "SP",
-  "name": "João da Silva",
-  "cpf": "000.000.000-00"
-}
-```
+    {
+      "age": 28,
+      "income": 4000.00,
+      "location": "SP",
+      "name": "João da Silva",
+      "cpf": "000.000.000-00"
+    }
 
 | Campo | Tipo | Descrição |
 |---|---|---|
-| `age` | `Integer` | Idade do cliente. |
-| `income` | `Double` | Renda mensal do cliente. |
-| `location` | `String` | Localização/residência do cliente. |
-| `name` | `String` | Nome do cliente. |
-| `cpf` | `String` | CPF do cliente. |
+| age | Integer | Idade mínima de 18 anos. |
+| income | Double | Renda mensal maior que zero. |
+| location | String | Localização/residência do cliente. |
+| name | String | Nome do cliente. |
+| cpf | String | CPF com 11 dígitos, com ou sem pontuação. A validação não verifica dígitos verificadores. |
 
-Os campos estão sujeitos às regras de validação definidas pela aplicação.
+### Respostas de erro
+
+- HTTP 400: dados inválidos ou JSON malformado.
+- HTTP 500: mensagem genérica acompanhada de identificador de correlação. O identificador permite localizar o registro técnico correspondente nos logs; a mensagem interna da exceção não é enviada ao cliente.
 
 ## Fluxo da aplicação
 
-```text
-Cliente
-   │
-   ▼
-POST /customer-loans
-   │
-   ▼
-Validação dos dados
-   │
-   ▼
-Regras de elegibilidade
-   │
-   ├── Empréstimo pessoal
-   ├── Empréstimo consignado
-   └── Empréstimo com garantia
-          │
-          ▼
-     Resposta da API
-```
+    Cliente
+       |
+       v
+    POST /customer-loans
+       |
+       v
+    Validação dos dados
+       |
+       v
+    Regras de elegibilidade
+       |
+       +-- Empréstimo pessoal
+       +-- Empréstimo consignado
+       +-- Empréstimo com garantia
+              |
+              v
+         Resposta da API
 
 ## Testes
 
 Execute os testes automatizados com:
 
-```bash
-mvn test
-```
+    ./mvnw test
 
-O projeto utiliza a infraestrutura de testes do Spring Boot, incluindo JUnit e Mockito.
+No Windows, utilize mvnw.cmd test.
+
+O projeto utiliza JUnit 5, Mockito e a infraestrutura de testes do Spring Boot.
 
 ## Docker
 
 Gere o pacote da aplicação:
 
-```bash
-mvn clean package
-```
+    ./mvnw clean package
 
 Gere a imagem Docker:
 
-```bash
-docker build -t emprestimo .
-```
+    docker build -t emprestimo .
 
 Execute o container:
 
-```bash
-docker run -p 8080:8080 emprestimo
-```
+    docker run --rm -p 8080:8080 emprestimo
+
+A imagem utiliza runtime estável Java 21 e executa a aplicação com usuário não privilegiado.
 
 ## Status
 
-Projeto desenvolvido para praticar construção de APIs REST com Spring Boot, validação de dados, implementação de regras de negócio, tratamento de exceções, documentação OpenAPI, monitoramento, testes automatizados e execução em containers.
+API de análise de elegibilidade de empréstimos com validação de entrada, regras de negócio, tratamento de exceções, documentação OpenAPI, monitoramento restrito e testes automatizados.
