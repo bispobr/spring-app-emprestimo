@@ -1,9 +1,11 @@
-FROM openjdk:21-ea-1-jdk-slim
+FROM eclipse-temurin:21-jre-jammy
 
 WORKDIR /app
 
-COPY target/emprestimo-0.0.1-SNAPSHOT.jar /app/emprestimo.jar
+COPY --chown=10001:10001 target/emprestimo-0.0.1-SNAPSHOT.jar /app/emprestimo.jar
+
+USER 10001:10001
 
 EXPOSE 8080
 
-CMD ["java", "-jar", "/app/emprestimo.jar"]
+ENTRYPOINT ["java", "-jar", "/app/emprestimo.jar"]
