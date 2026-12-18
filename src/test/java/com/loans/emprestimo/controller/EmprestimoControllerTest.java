@@ -6,7 +6,6 @@ import com.loans.emprestimo.dto.DTO;
 import com.loans.emprestimo.exception.ControleDeExcecao;
 import com.loans.emprestimo.model.LoanType;
 import com.loans.emprestimo.services.EmprestimoService;
-import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,10 +41,9 @@ class EmprestimoControllerTest {
         LocalValidatorFactoryBean validatorFactory = new LocalValidatorFactoryBean();
         validatorFactory.afterPropertiesSet();
 
-        Validator validator = validatorFactory.getValidator();
         mockMvc = MockMvcBuilders.standaloneSetup(emprestimoController)
                 .setControllerAdvice(new ControleDeExcecao())
-                .setValidator(validator)
+                .setValidator(validatorFactory)
                 .build();
     }
 
