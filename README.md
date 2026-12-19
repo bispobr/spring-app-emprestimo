@@ -1,5 +1,7 @@
 # API REST — Análise de Modalidades de Empréstimo
 
+![Java 21](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white) ![Spring Boot 3.4.3](https://img.shields.io/badge/Spring_Boot-3.4.3-6DB33F?logo=springboot&logoColor=white) ![Maven Wrapper](https://img.shields.io/badge/Maven-Wrapper-C71A36?logo=apachemaven&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker&logoColor=white) ![OpenAPI](https://img.shields.io/badge/API-OpenAPI%2FSwagger-85EA2D?logo=swagger&logoColor=black)
+
 API REST desenvolvida com Java e Spring Boot para analisar as modalidades de empréstimo disponíveis para um cliente de acordo com sua idade, renda e localização.
 
 A aplicação aplica regras de negócio para determinar quais modalidades podem ser oferecidas e retorna as respectivas taxas de juros.
