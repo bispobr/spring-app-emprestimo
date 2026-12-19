@@ -35,7 +35,7 @@ A renda de R$ 3.000 pertence exclusivamente à primeira faixa. A renda de R$ 5.0
 - Idade obrigatória e igual ou superior a 18 anos.
 - Renda obrigatória e estritamente maior que zero.
 - Nome e localização obrigatórios.
-- CPF obrigatório e validado somente pelo formato: 11 dígitos (00000000000) ou formato pontuado (000.000.000-00). Não há verificação dos dígitos verificadores.
+- CPF obrigatório e validado somente pelo formato: 11 dígitos (`00000000000`) ou formato pontuado (`000.000.000-00`). Não há verificação dos dígitos verificadores.
 
 Requisições com dados inválidos retornam HTTP 400 e mensagens por campo, sem reproduzir os valores recebidos.
 
@@ -47,18 +47,35 @@ Requisições com dados inválidos retornam HTTP 400 e mensagens por campo, sem 
 - Spring Validation
 - Spring Boot Actuator
 - Springdoc OpenAPI
-- H2 Database
+- H2 Database (dependência declarada; não foi identificado fluxo de persistência de clientes ou propostas)
 - Lombok
 - JUnit 5
 - Mockito
-- Maven
+- Maven Wrapper
 - Docker
+
+## Arquitetura e responsabilidades
+
+A aplicação utiliza uma estrutura em camadas, com responsabilidades separadas:
+
+| Componente | Responsabilidade |
+|---|---|
+| `EmprestimoController` | Recebe a requisição HTTP em `POST /customer-loans`, aciona a validação e encaminha os dados ao serviço. |
+| `ClienteRequisicaoDTO` | Define o contrato de entrada e as restrições de validação dos campos. |
+| `EmprestimoService` | Aplica as regras de elegibilidade e monta o resultado das modalidades disponíveis. |
+| `CustomerMapper` | Converte o DTO de entrada para o objeto de domínio `Customer`. |
+| `Customer` | Representa os dados do cliente utilizados na análise. |
+| `DTO` | Representa cada modalidade retornada, com o tipo e a taxa de juros. |
+| `ControleDeExcecao` | Padroniza respostas para dados inválidos, JSON malformado, recursos inexistentes e erros internos. |
+
+O fluxo principal é: requisição HTTP → validação do DTO → conversão para o modelo de domínio → aplicação das regras no serviço → resposta JSON.
 
 ## Requisitos
 
-- Java 21+
-- Maven
-- Docker (opcional)
+- Java 21 ou superior.
+- Docker, opcional, para execução em container.
+
+O repositório inclui o Maven Wrapper (`mvnw` e `mvnw.cmd`), portanto não é necessário instalar o Maven globalmente.
 
 ## Executando o projeto
 
@@ -67,11 +84,13 @@ Clone o repositório:
     git clone https://github.com/bispobr/spring-app-emprestimo.git
     cd spring-app-emprestimo
 
-Execute a aplicação com Maven:
+Execute a aplicação com Maven Wrapper:
 
     ./mvnw spring-boot:run
 
-No Windows, utilize mvnw.cmd spring-boot:run.
+No Windows, utilize:
+
+    mvnw.cmd spring-boot:run
 
 A API estará disponível em:
 
@@ -91,7 +110,7 @@ Para consultar a saúde em uma execução local, utilize:
 
     curl http://127.0.0.1:8081/actuator/health
 
-Os detalhes e componentes internos de saúde não são retornados.
+Os detalhes e componentes internos de saúde não são retornados. Os endpoints de gerenciamento não expostos, como `env`, `metrics` e `beans`, respondem HTTP 404.
 
 ## API Endpoint
 
@@ -118,10 +137,44 @@ Exemplo de requisição:
 | name | String | Nome do cliente. |
 | cpf | String | CPF com 11 dígitos, com ou sem pontuação. A validação não verifica dígitos verificadores. |
 
+### Resposta de sucesso
+
+Para a requisição de exemplo acima, a renda está entre R$ 3.000 e R$ 5.000, a idade é inferior a 30 anos e a localização é SP. A resposta é HTTP 200:
+
+    {
+      "loans": [
+        {
+          "type": "PERSONAL",
+          "interesRate": 4
+        },
+        {
+          "type": "GUARANTEED",
+          "interesRate": 3
+        }
+      ],
+      "customer": "João da Silva"
+    }
+
+O nome do campo de taxa de juros na resposta é `interesRate`, conforme o contrato atualmente implementado.
+
 ### Respostas de erro
 
-- HTTP 400: dados inválidos ou JSON malformado.
-- HTTP 500: mensagem genérica acompanhada de identificador de correlação. O identificador permite localizar o registro técnico correspondente nos logs; a mensagem interna da exceção não é enviada ao cliente.
+- **HTTP 400 — dados inválidos:** retorna `error` e um objeto `fields` com mensagens associadas aos campos rejeitados.
+- **HTTP 400 — JSON malformado:** retorna `{"error":"Requisição JSON inválida"}`.
+- **HTTP 404 — recurso inexistente:** retorna `{"error":"Recurso não encontrado"}`.
+- **HTTP 500 — erro interno:** retorna uma mensagem genérica e um `correlationId`. A mensagem interna da exceção não é enviada ao cliente.
+
+Exemplo de resposta para dados inválidos:
+
+    {
+      "error": "Dados inválidos",
+      "fields": {
+        "age": "A idade mínima permitida é 18 anos",
+        "income": "A renda deve ser maior que zero"
+      }
+    }
+
+As mensagens efetivas dependem dos campos que não atenderem às restrições de validação.
 
 ## Fluxo da aplicação
 
@@ -134,11 +187,15 @@ Exemplo de requisição:
     Validação dos dados
        |
        v
+    Conversão para Customer
+       |
+       v
     Regras de elegibilidade
        |
        +-- Empréstimo pessoal
        +-- Empréstimo consignado
        +-- Empréstimo com garantia
+       +-- Nenhuma modalidade
               |
               v
          Resposta da API
@@ -149,7 +206,9 @@ Execute os testes automatizados com:
 
     ./mvnw test
 
-No Windows, utilize mvnw.cmd test.
+No Windows, utilize:
+
+    mvnw.cmd test
 
 O projeto utiliza JUnit 5, Mockito e a infraestrutura de testes do Spring Boot.
 
@@ -167,7 +226,16 @@ Execute o container:
 
     docker run --rm -p 8080:8080 emprestimo
 
-A imagem utiliza runtime estável Java 21 e executa a aplicação com usuário não privilegiado.
+A imagem utiliza runtime estável Java 21 e executa a aplicação com usuário não privilegiado. O endpoint Actuator permanece vinculado ao loopback do container e não é publicado pela configuração de portas acima.
+
+## Roteiro rápido de demonstração
+
+1. Inicie a aplicação com `./mvnw spring-boot:run`.
+2. Abra o Swagger UI em `http://localhost:8080/swagger-ui/index.html`.
+3. Execute `POST /customer-loans` com o exemplo de requisição desta documentação.
+4. Confira as modalidades retornadas e suas taxas.
+5. Altere idade, renda ou localização para explorar as diferentes faixas de elegibilidade.
+6. Envie uma idade inferior a 18 anos ou renda igual a zero para observar a resposta HTTP 400.
 
 ## Status
 
